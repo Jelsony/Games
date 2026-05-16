@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Hub</title>
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=Space+Mono:wght@400;700&display=swap');
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  --bg:#f7f3eb;
+  --surface:#ffffff;
+  --surface2:#f0ece2;
+  --border:#e0d8c8;
+  --text:#1a1612;
+  --muted:#8a7f6e;
+  --p1:#e84040; --p1l:#fde8e8;
+  --p2:#2563eb; --p2l:#dbeafe;
+  --p3:#16a34a; --p3l:#dcfce7;
+  --p4:#d97706; --p4l:#fef3c7;
+  --radius:14px;
+  --shadow:0 2px 12px rgba(0,0,0,0.08);
+}
+
+body{font-family:'Nunito',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100vh;flex-direction:column}
+.screen.active{display:flex}
+
+/* ── LOBBY ── */
+#s-lobby{align-items:center;justify-content:center;padding:1.5rem;background:var(--bg)}
+.lobby-wrap{width:100%;max-width:420px}
+
+.logo{text-align:center;margin-bottom:2rem}
+.logo-text{font-size:2.4rem;font-weight:900;letter-spacing:-1px;line-height:1}
+.logo-text span{color:var(--p1)}
+.logo-sub{font-family:'Space Mono',monospace;font-size:0.65rem;color:var(--muted);letter-spacing:3px;text-transform:uppercase;margin-top:0.3rem}
+
+.card{background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);padding:1.25rem;margin-bottom:1rem;box-shadow:var(--shadow)}
+.card-label{font-family:'Space Mono',monospace;font-size:0.6rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin-bottom:0.6rem}
+
+.name-input{width:100%;padding:0.75rem 1rem;border:1.5px solid var(--border);border-radius:10px;font-family:'Nunito',sans-serif;font-size:1rem;font-weight:700;background:var(--surface2);color:var(--text);outline:none;transition:border-color .15s}
+.name-input:focus{border-color:#aaa}
+
+.game-picks{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.6rem;margin-bottom:0}
+.gpick{border:2px solid var(--border);border-radius:10px;padding:0.8rem 0.4rem;cursor:pointer;text-align:center;background:var(--surface2);transition:all .15s;user-select:none}
+.gpick:hover{border-color:#bbb}
+.gpick.sel{border-color:var(--p1);background:#fff5f5}
+.gpick-icon{font-size:1.6rem;display:block;margin-bottom:0.3rem}
+.gpick-name{font-size:0.72rem;font-weight:800}
+.gpick-p{font-size:0.58rem;color:var(--muted);font-family:'Space Mono',monospace;margin-top:0.15rem}
+
+.role-row{display:grid;grid-template-columns:1fr 1fr;gap:0.6rem}
+.role-btn{padding:0.85rem;border:2px solid var(--border);border-radius:10px;background:var(--surface2);cursor:pointer;font-family:'Nunito',sans-serif;font-weight:800;font-size:0.9rem;transition:all .15s;text-align:center}
+.role-btn:hover{border-color:#bbb}
+.role-btn.sel{border-color:var(--p1);background:#fff5f5;color:var(--p1)}
+.role-icon{font-size:1.2rem;display:block;margin-bottom:0.2rem}
+
+.btn-main{width:100%;padding:1rem;background:var(--p1);color:white;border:none;border-radius:12px;font-family:'Nunito',sans-serif;font-size:1.1rem;font-weight:900;cursor:pointer;letter-spacing:.5px;transition:all .15s;margin-top:.25rem}
+.btn-main:hover{background:#c73030;transform:translateY(-1px)}
+.btn-main:disabled{background:#ccc;color:#999;cursor:not-allowed;transform:none}
+
+/* ── ROOM SETUP ── */
+#s-room{align-items:center;justify-content:center;padding:1.5rem;background:var(--bg)}
+.room-wrap{width:100%;max-width:420px}
+
+.room-code-box{text-align:center;padding:1.5rem;background:var(--surface);border:1.5px solid var(--border);border-radius:var(--radius);margin-bottom:1rem}
+.rc-label{font-family:'Space Mono',monospace;font-size:0.6rem;text-transform:uppercase;letter-spacing:3px;color:var(--muted);margin-bottom:0.5rem}
+.rc-code{font-family:'Space Mono',monospace;font-size:2.8rem;font-weight:700;letter-spacing:8px;color:var(--text);margin-bottom:0.5rem}
+.rc-sub{font-size:0.8rem;color:var(--muted)}
+
+.player-list{display:flex;flex-direction:column;gap:0.5rem;margin-bottom:1rem}
+.player-pill{display:flex;align-items:center;gap:0.75rem;padding:0.6rem 0.9rem;background:var(--surface);border:1.5px solid var(--border);border-radius:10px}
+.pp-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
+.pp-name{font-weight:700;font-size:0.95rem}
+.pp-role{font-size:0.65rem;color:var(--muted);font-family:'Space Mono',monospace;margin-left:auto}
+
+.join-input{width:100%;padding:0.75rem 1rem;border:1.5px solid var(--border);border-radius:10px;font-family:'Space Mono',monospace;font-size:1.4rem;font-weight:700;text-align:center;letter-spacing:6px;text-transform:uppercase;background:var(--surface2);color:var(--text);outline:none;transition:border-color .15s;margin-bottom:0.75rem}
+.join-input:focus{border-color:#aaa}
+
+.status-msg{text-align:center;font-size:0.85rem;color:var(--muted);padding:0.5rem;font-family:'Space Mono',monospace}
+.status-msg.err{color:var(--p1)}
+.status-msg.ok{color:var(--p3)}
+
+.btn-sec{width:100%;padding:0.75rem;background:transparent;border:1.5px solid var(--border);border-radius:10px;font-family:'Nunito',sans-serif;font-size:0.95rem;font-weight:700;cursor:pointer;color:var(--muted);transition:all .15s;margin-top:0.5rem}
+.btn-sec:hover{border-color:#bbb;color:var(--text)}
+
+/* ── GAME HEADER ── */
+.game-hdr{display:flex;align-items:center;justify-content:space-between;padding:0.75rem 1rem;background:var(--surface);border-bottom:1.5px solid var(--border);flex-shrink:0;position:sticky;top:0;z-index:10}
+.game-hdr-title{font-size:1rem;font-weight:900}
+.hdr-players{display:flex;gap:0.4rem}
+.hdr-pip{width:10px;height:10px;border-radius:50%;border:2px solid transparent}
+.btn-quit{background:transparent;border:1.5px solid var(--border);color:var(--muted);padding:0.3rem 0.7rem;border-radius:8px;cursor:pointer;font-family:'Space Mono',monospace;font-size:0.65rem;transition:all .15s}
+.btn-quit:hover{border-color:#bbb;color:var(--text)}
+
+/* ── TURN BAR ── */
+.turn-bar{padding:0.5rem 1rem;text-align:center;background:var(--surface2);border-bottom:1.5px solid var(--border);font-size:0.85rem;font-weight:700;flex-shrink:0}
+.turn-bar .you{color:var(--p3);font-family:'Space Mono',monospace}
+.turn-bar .wait{color:var(--muted)}
+
+/* ── XO GAME ── */
+#s-xo .game-area{flex:1;display:flex;align-items:center;justify-content:center;padding:1.5rem}
+.xo-board{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:320px;width:100%}
+.xo-cell{aspect-ratio:1;background:var(--surface);border:2px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;font-weight:900;cursor:pointer;transition:all .15s;user-select:none}
+.xo-cell:hover:not(.taken){background:var(--surface2)}
+.xo-cell.X{color:var(--p1)}
+.xo-cell.O{color:var(--p2)}
+.xo-cell.win-cell{background:#fffbeb;border-color:#fbbf24}
+.xo-cell.taken{cursor:default}
+
+/* ── SNAKE & LADDERS ── */
+#s-snake .game-area{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;align-items:center;gap:1rem}
+.sl-board-wrap{width:100%;max-width:420px}
+.sl-board{display:grid;grid-template-columns:repeat(10,1fr);border:2px solid var(--border);border-radius:var(--radius);overflow:hidden;background:var(--surface)}
+.sl-cell{aspect-ratio:1;border:0.5px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:0.45rem;font-weight:700;position:relative;cursor:default;font-family:'Space Mono',monospace}
+.sl-cell .cn{position:absolute;top:1px;left:2px;font-size:0.45rem;color:var(--muted);line-height:1}
+.sl-cell.snake-head{background:#fde8e8}
+.sl-cell.snake-tail{background:#fef3c7}
+.sl-cell.ladder-bot{background:#dcfce7}
+.sl-cell.ladder-top{background:#dbeafe}
+.sl-cell .emoji{font-size:0.8rem;line-height:1}
+.sl-cell .pawns{display:flex;flex-wrap:wrap;gap:1px;justify-content:center}
+.sl-pawn{width:8px;height:8px;border-radius:50%;border:1px solid rgba(0,0,0,0.2)}
+
+.sl-info{width:100%;max-width:420px;display:flex;flex-direction:column;gap:0.6rem}
+.sl-player-row{display:flex;align-items:center;gap:0.75rem;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:0.6rem 0.9rem}
+.sl-player-row.active-turn{border-color:currentColor;background:var(--surface2)}
+.sl-pos{font-family:'Space Mono',monospace;font-size:0.75rem;margin-left:auto;color:var(--muted)}
+
+.dice-btn{width:100%;max-width:420px;padding:1rem;background:var(--text);color:var(--bg);border:none;border-radius:12px;font-family:'Nunito',sans-serif;font-size:1.1rem;font-weight:900;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:0.5rem}
+.dice-btn:hover{transform:translateY(-1px);opacity:0.9}
+.dice-btn:disabled{background:#ccc;color:#999;cursor:not-allowed;transform:none}
+.dice-face{font-size:1.5rem}
+.dice-result{font-family:'Space Mono',monospace;font-size:0.8rem;color:var(--muted);text-align:center;min-height:1.2em}
+
+/* ── LUDO ── */
+#s-ludo .game-area{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;align-items:center;gap:1rem}
+.ludo-wrap{width:100%;max-width:440px}
+.ludo-board{width:100%;aspect-ratio:1;position:relative;background:white;border:2px solid var(--border);border-radius:var(--radius);overflow:hidden}
+
+/* Ludo grid 15×15 */
+.ludo-svg{width:100%;height:100%}
+
+.ludo-info{width:100%;max-width:440px;display:flex;flex-direction:column;gap:0.5rem}
+.ludo-player-row{display:flex;align-items:center;gap:0.75rem;background:var(--surface);border:1.5px solid var(--border);border-radius:10px;padding:0.6rem 0.9rem}
+.ludo-player-row.active-turn{background:var(--surface2)}
+.ludo-home-dots{display:flex;gap:3px;margin-left:auto}
+.ludo-home-dot{width:10px;height:10px;border-radius:50%;border:1.5px solid rgba(0,0,0,0.15)}
+.ludo-home-dot.out{opacity:0.2}
+
+.ludo-dice-btn{width:100%;max-width:440px;padding:1rem;background:var(--text);color:var(--bg);border:none;border-radius:12px;font-family:'Nunito',sans-serif;font-size:1.1rem;font-weight:900;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:0.5rem}
+.ludo-dice-btn:hover{transform:translateY(-1px);opacity:0.9}
+.ludo-dice-btn:disabled{background:#ccc;color:#999;cursor:not-allowed;transform:none}
+.ludo-msg{font-family:'Space Mono',monospace;font-size:0.8rem;color:var(--muted);text-align:center;min-height:1.2em}
+.ludo-piece-sel{display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center}
+.piece-sel-btn{width:44px;height:44px;border-radius:50%;border:2px solid transparent;cursor:pointer;font-size:1.2rem;display:flex;align-items:center;justify-content:center;transition:all .15s;font-weight:900}
+.piece-sel-btn:hover{transform:scale(1.15)}
+.piece-sel-btn.blocked{opacity:0.3;cursor:not-allowed}
+
+/* ── RESULT OVERLAY ── */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:200;align-items:center;justify-content:center;padding:1.5rem}
+.overlay.show{display:flex}
+.result-card{background:var(--surface);border-radius:20px;padding:2rem;text-align:center;max-width:340px;width:100%;box-shadow:0 8px 40px rgba(0,0,0,0.2)}
+.res-emoji{font-size:3.5rem;margin-bottom:0.5rem}
+.res-title{font-size:1.8rem;font-weight:900;margin-bottom:0.25rem}
+.res-sub{font-size:0.85rem;color:var(--muted);font-family:'Space Mono',monospace;margin-bottom:1.5rem}
+.res-btns{display:flex;gap:0.6rem}
+.res-btn{flex:1;padding:0.85rem;border-radius:10px;font-family:'Nunito',sans-serif;font-size:0.95rem;font-weight:800;cursor:pointer;border:none;transition:all .15s}
+.res-btn.primary{background:var(--p1);color:white}
+.res-btn.primary:hover{background:#c73030}
+.res-btn.sec{background:var(--surface2);color:var(--text);border:1.5px solid var(--border)}
+.res-btn.sec:hover{border-color:#bbb}
+
+/* ── UTILS ── */
+.pc{color:var(--p1)}.pc1{color:var(--p1)}.pc2{color:var(--p2)}.pc3{color:var(--p3)}.pc4{color:var(--p4)}
+.dot1{background:var(--p1)}.dot2{background:var(--p2)}.dot3{background:var(--p3)}.dot4{background:var(--p4)}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════ LOBBY -->
+<div id="s-lobby" class="screen active">
+<div class="lobby-wrap">
+  <div class="logo">
+    <div class="logo-text">GAME<span>HUB</span></div>
+    <div class="logo-sub">Multiplayer · Online</div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Your Name</div>
+    <input class="name-input" id="inp-name" placeholder="Enter your name…" maxlength="14" autocomplete="off">
+  </div>
+
+  <div class="card">
+    <div class="card-label">Choose Game</div>
+    <div class="game-picks">
+      <div class="gpick sel" data-g="xo">
+        <span class="gpick-icon">✕○</span>
+        <div class="gpick-name">Tic‑Tac‑Toe</div>
+        <div class="gpick-p">2 Players</div>
+      </div>
+      <div class="gpick" data-g="snake">
+        <span class="gpick-icon">🐍</span>
+        <div class="gpick-name">Snake &amp; Ladders</div>
+        <div class="gpick-p">2–4 Players</div>
+      </div>
+      <div class="gpick" data-g="ludo">
+        <span class="gpick-icon">🎲</span>
+        <div class="gpick-name">Ludo</div>
+        <div class="gpick-p">2–4 Players</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-label">Your Role</div>
+    <div class="role-row">
+      <div class="role-btn sel" data-r="host">
+        <span class="role-icon">📡</span>HOST<br><small style="font-weight:400;color:var(--muted);font-size:0.7rem">Create room</small>
+      </div>
+      <div class="role-btn" data-r="guest">
+        <span class="role-icon">🎮</span>JOIN<br><small style="font-weight:400;color:var(--muted);font-size:0.7rem">Enter code</small>
+      </div>
+    </div>
+  </div>
+
+  <button class="btn-main" id="btn-continue" disabled>CONTINUE →</button>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════ ROOM -->
+<div id="s-room" class="screen">
+<div class="room-wrap">
+  <div class="logo" style="margin-bottom:1rem">
+    <div class="logo-text" style="font-size:1.8rem">GAME<span>HUB</span></div>
+  </div>
+
+  <!-- HOST view -->
+  <div id="room-host-view">
+    <div class="room-code-box">
+      <div class="rc-label">Room Code — share this</div>
+      <div class="rc-code" id="rc-display">——</div>
+      <div class="rc-sub" id="rc-sub">Generating…</div>
+    </div>
+    <div class="card-label" style="padding:0 0.25rem;margin-bottom:0.5rem">Players in room</div>
+    <div class="player-list" id="host-player-list"></div>
+    <div class="status-msg" id="host-status">Waiting for players to join…</div>
+    <button class="btn-main" id="btn-start-game" disabled>START GAME →</button>
+    <button class="btn-sec" onclick="goLobby()">← Back</button>
+  </div>
+
+  <!-- GUEST view -->
+  <div id="room-guest-view" style="display:none">
+    <div class="card">
+      <div class="card-label">Enter Room Code</div>
+      <input class="join-input" id="join-code-input" placeholder="XXXX" maxlength="4">
+      <button class="btn-main" id="btn-join">JOIN ROOM →</button>
+    </div>
+    <div class="status-msg" id="guest-status">Enter the code from the host</div>
+    <button class="btn-sec" onclick="goLobby()">← Back</button>
+  </div>
+</div>
+</div>
+
+<!-- ══════════════════════════════════════════ XO -->
+<div id="s-xo" class="screen">
+  <div class="game-hdr">
+    <div class="game-hdr-title">✕○ Tic-Tac-Toe</div>
+    <div class="hdr-players" id="xo-hdr-players"></div>
+    <button class="btn-quit" onclick="goLobby()">QUIT</button>
+  </div>
+  <div class="turn-bar" id="xo-turn-bar"></div>
+  <div class="game-area">
+    <div class="xo-board" id="xo-board"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ SNAKE -->
+<div id="s-snake" class="screen">
+  <div class="game-hdr">
+    <div class="game-hdr-title">🐍 Snake &amp; Ladders</div>
+    <div class="hdr-players" id="snake-hdr-players"></div>
+    <button class="btn-quit" onclick="goLobby()">QUIT</button>
+  </div>
+  <div class="turn-bar" id="snake-turn-bar"></div>
+  <div class="game-area">
+    <div class="sl-board-wrap"><div class="sl-board" id="sl-board"></div></div>
+    <div class="sl-info" id="sl-info"></div>
+    <button class="dice-btn" id="dice-btn" disabled onclick="rollDice()">
+      <span class="dice-face" id="dice-face">🎲</span> Roll Dice
+    </button>
+    <div class="dice-result" id="dice-result"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ LUDO -->
+<div id="s-ludo" class="screen">
+  <div class="game-hdr">
+    <div class="game-hdr-title">🎲 Ludo</div>
+    <div class="hdr-players" id="ludo-hdr-players"></div>
+    <button class="btn-quit" onclick="goLobby()">QUIT</button>
+  </div>
+  <div class="turn-bar" id="ludo-turn-bar"></div>
+  <div class="game-area">
+    <div class="ludo-wrap">
+      <div class="ludo-board"><svg class="ludo-svg" id="ludo-svg" viewBox="0 0 450 450"></svg></div>
+    </div>
+    <div class="ludo-info" id="ludo-info"></div>
+    <div class="ludo-piece-sel" id="ludo-piece-sel"></div>
+    <button class="ludo-dice-btn" id="ludo-dice-btn" disabled onclick="ludoRoll()">
+      <span class="dice-face" id="ludo-dice-face">🎲</span> Roll Dice
+    </button>
+    <div class="ludo-msg" id="ludo-msg"></div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="result-card">
+    <div class="res-emoji" id="res-emoji">🏆</div>
+    <div class="res-title" id="res-title"></div>
+    <div class="res-sub" id="res-sub"></div>
+    <div class="res-btns">
+      <button class="res-btn primary" onclick="playAgain()">Play Again</button>
+      <button class="res-btn sec" onclick="goLobby()">Lobby</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   GLOBAL STATE
+   ========================================================= */
+const PC = ['#e84040','#2563eb','#16a34a','#d97706'];
+const PC_L = ['#fde8e8','#dbeafe','#dcfce7','#fef3c7'];
+const SYMBOLS = ['✕','○','△','◇'];
+const EMOJIS_P = ['🔴','🔵','🟢','🟡'];
+const DICE_FACES = ['','⚀','⚁','⚂','⚃','⚄','⚅'];
+
+let myName='', myGame='xo', myRole='host';
+let peer=null, hostConn=null, guestConns=[];
+let myPIdx=0; // my player index in the session
+let players=[]; // [{name, id}]
+let sessionState={}; // game-specific state, host is source of truth
+
+/* =========================================================
+   LOBBY
+   ========================================================= */
+document.getElementById('inp-name').addEventListener('input', updateContinueBtn);
+document.querySelectorAll('.gpick').forEach(el=>{
+  el.addEventListener('click',()=>{
+    document.querySelectorAll('.gpick').forEach(x=>x.classList.remove('sel'));
+    el.classList.add('sel');
+    myGame=el.dataset.g;
+    updateContinueBtn();
+  });
+});
+document.querySelectorAll('.role-btn').forEach(el=>{
+  el.addEventListener('click',()=>{
+    document.querySelectorAll('.role-btn').forEach(x=>x.classList.remove('sel'));
+    el.classList.add('sel');
+    myRole=el.dataset.r;
+    updateContinueBtn();
+  });
+});
+function updateContinueBtn(){
+  const n=document.getElementById('inp-name').value.trim();
+  document.getElementById('btn-continue').disabled=!n;
+}
+document.getElementById('btn-continue').addEventListener('click',()=>{
+  myName=document.getElementById('inp-name').value.trim();
+  if(!myName)return;
+  myRole=document.querySelector('.role-btn.sel').dataset.r;
+  myGame=document.querySelector('.gpick.sel').dataset.g;
+  if(myRole==='host') setupHost();
+  else setupGuest();
+});
+
+function goLobby(){
+  cleanup();
+  showScreen('s-lobby');
+  document.getElementById('overlay').classList.remove('show');
+}
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+/* =========================================================
+   PEER / NETWORK
+   ========================================================= */
+function makePeerID(){ return 'gh-'+Math.random().toString(36).slice(2,6).toUpperCase(); }
+function makeRoomCode(){ return Math.random().toString(36).slice(2,6).toUpperCase(); }
+
+let roomCode='';
+
+function setupHost(){
+  showScreen('s-room');
+  document.getElementById('room-host-view').style.display='';
+  document.getElementById('room-guest-view').style.display='none';
+  document.getElementById('btn-start-game').disabled=true;
+  document.getElementById('host-status').textContent='Creating room…';
+
+  roomCode=makeRoomCode();
+  const peerId='GH-'+roomCode;
+  peer=new Peer(peerId,{debug:0});
+
+  peer.on('open',()=>{
+    document.getElementById('rc-display').textContent=roomCode;
+    document.getElementById('rc-sub').textContent='Share this code with others';
+    players=[{name:myName,id:peerId}];
+    myPIdx=0;
+    guestConns=[];
+    renderHostPlayerList();
+    document.getElementById('host-status').textContent='Waiting for players to join…';
+    updateStartBtn();
+  });
+
+  peer.on('connection', conn=>{
+    conn.on('open',()=>{
+      // receive guest info
+      conn.on('data', data=>{
+        if(data.type==='hello'){
+          if(players.length>=4){ conn.send({type:'rejected',reason:'Room full'}); return; }
+          if(data.game!==myGame){ conn.send({type:'rejected',reason:'Wrong game'}); return; }
+          const pIdx=players.length;
+          players.push({name:data.name, id:conn.peer});
+          guestConns.push({conn,idx:pIdx});
+          conn.send({type:'welcome', pIdx, players, game:myGame});
+          // broadcast updated player list to all guests
+          broadcastToGuests({type:'players_update', players});
+          renderHostPlayerList();
+          updateStartBtn();
+        }
+        if(data.type==='game_action') handleGameAction(data, conn.peer);
+      });
+      conn.on('close',()=>{
+        guestConns=guestConns.filter(g=>g.conn!==conn);
+        players=players.filter(p=>p.id!==conn.peer);
+        renderHostPlayerList();
+        updateStartBtn();
+        broadcastToGuests({type:'players_update', players});
+      });
+    });
+  });
+
+  peer.on('error',e=>{
+    document.getElementById('host-status').textContent='Error: '+e.message;
+    document.getElementById('host-status').className='status-msg err';
+  });
+
+  document.getElementById('btn-start-game').onclick=()=>{
+    broadcastToGuests({type:'start_game', players, game:myGame});
+    startGame();
+  };
+}
+
+function setupGuest(){
+  showScreen('s-room');
+  document.getElementById('room-host-view').style.display='none';
+  document.getElementById('room-guest-view').style.display='';
+
+  peer=new Peer(makePeerID(),{debug:0});
+  peer.on('error',e=>{ setGuestStatus('Error: '+e.message,'err'); });
+
+  document.getElementById('btn-join').onclick=()=>{
+    const code=document.getElementById('join-code-input').value.trim().toUpperCase();
+    if(code.length!==4){ setGuestStatus('Enter 4-character code','err'); return; }
+    const hostId='GH-'+code;
+    setGuestStatus('Connecting…','');
+    hostConn=peer.connect(hostId,{reliable:true});
+    hostConn.on('open',()=>{
+      hostConn.send({type:'hello', name:myName, game:myGame});
+      setGuestStatus('Connected! Waiting for host…','ok');
+    });
+    hostConn.on('data',data=>{
+      if(data.type==='welcome'){
+        myPIdx=data.pIdx;
+        players=data.players;
+        myGame=data.game;
+        setGuestStatus('In room! Waiting for host to start…','ok');
+        renderGuestPlayerList(data.players);
+      }
+      if(data.type==='rejected'){ setGuestStatus('Rejected: '+data.reason,'err'); }
+      if(data.type==='players_update'){ players=data.players; renderGuestPlayerList(data.players); }
+      if(data.type==='start_game'){ players=data.players; myGame=data.game; startGame(); }
+      if(data.type==='state_update') applyStateUpdate(data.state);
+      if(data.type==='game_over') showResult(data.winnerIdx, data.msg);
+    });
+    hostConn.on('close',()=>setGuestStatus('Disconnected from host','err'));
+    hostConn.on('error',e=>setGuestStatus('Connection error: '+e.message,'err'));
+  };
+}
+
+function setGuestStatus(msg,cls){
+  const el=document.getElementById('guest-status');
+  el.textContent=msg; el.className='status-msg'+(cls?' '+cls:'');
+}
+
+function broadcastToGuests(data){
+  guestConns.forEach(g=>{ try{ g.conn.send(data); }catch(e){} });
+}
+
+function sendToHost(data){
+  if(hostConn) try{ hostConn.send(data); }catch(e){}
+}
+
+function sendGameAction(action){
+  if(myRole==='host') handleGameAction({type:'game_action',...action}, null);
+  else sendToHost({type:'game_action',...action});
+}
+
+function applyStateUpdate(state){
+  sessionState=state;
+  renderCurrentGame();
+}
+
+function broadcastState(){
+  broadcastToGuests({type:'state_update', state:sessionState});
+}
+
+function broadcastGameOver(winnerIdx, msg){
+  broadcastToGuests({type:'game_over', winnerIdx, msg});
+  showResult(winnerIdx, msg);
+}
+
+function renderHostPlayerList(){
+  const el=document.getElementById('host-player-list');
+  el.innerHTML=players.map((p,i)=>`
+    <div class="player-pill">
+      <div class="pp-dot dot${i+1}"></div>
+      <div class="pp-name">${esc(p.name)}</div>
+      <div class="pp-role">${i===0?'HOST':'PLAYER '+(i+1)}</div>
+    </div>`).join('');
+}
+
+function renderGuestPlayerList(plist){
+  let el=document.getElementById('room-guest-view').querySelector('.player-list');
+  if(!el){
+    el=document.createElement('div');
+    el.className='player-list';
+    document.getElementById('room-guest-view').insertBefore(el,document.getElementById('room-guest-view').querySelector('.status-msg'));
+  }
+  el.innerHTML=plist.map((p,i)=>`
+    <div class="player-pill">
+      <div class="pp-dot dot${i+1}"></div>
+      <div class="pp-name">${esc(p.name)}</div>
+      <div class="pp-role">${i===0?'HOST':'PLAYER '+(i+1)}</div>
+    </div>`).join('');
+}
+
+function updateStartBtn(){
+  const n=players.length;
+  const minP=myGame==='xo'?2:2, maxP=myGame==='xo'?2:4;
+  const ok=n>=minP&&n<=maxP;
+  document.getElementById('btn-start-game').disabled=!ok;
+  document.getElementById('host-status').textContent=
+    ok?`${n} player${n>1?'s':''} ready — press Start!`:`Waiting… (need ${minP}-${maxP} players, have ${n})`;
+}
+
+function cleanup(){
+  if(peer){ try{ peer.destroy(); }catch(e){} peer=null; }
+  hostConn=null; guestConns=[];
+}
+
+/* =========================================================
+   GAME INIT
+   ========================================================= */
+function startGame(){
+  if(myGame==='xo') initXO();
+  else if(myGame==='snake') initSnake();
+  else if(myGame==='ludo') initLudo();
+}
+
+function renderCurrentGame(){
+  if(myGame==='xo') renderXO();
+  else if(myGame==='snake') renderSnake();
+  else if(myGame==='ludo') renderLudo();
+}
+
+function showResult(winnerIdx, msg){
+  const emoji= winnerIdx>=0 ? EMOJIS_P[winnerIdx] : '🤝';
+  const title= winnerIdx>=0 ? players[winnerIdx].name+' Wins!' : "It's a Draw!";
+  document.getElementById('res-emoji').textContent=emoji;
+  document.getElementById('res-title').textContent=title;
+  document.getElementById('res-title').style.color= winnerIdx>=0 ? PC[winnerIdx] : 'var(--text)';
+  document.getElementById('res-sub').textContent=msg||'';
+  document.getElementById('overlay').classList.add('show');
+}
+
+function playAgain(){
+  document.getElementById('overlay').classList.remove('show');
+  if(myRole==='host') startGame();
+  else setGuestStatus('Waiting for host to restart…','ok');
+}
+
+function isMyTurn(){ return sessionState.turn===myPIdx; }
+
+function renderHdrPlayers(prefix){
+  const el=document.getElementById(prefix+'-hdr-players');
+  el.innerHTML=players.map((p,i)=>`
+    <div class="hdr-pip" style="background:${PC[i]};border-color:${sessionState.turn===i?PC[i]:'transparent'};
+    transform:${sessionState.turn===i?'scale(1.4)':'scale(1)'};transition:all .2s"></div>`).join('');
+}
+
+function renderTurnBar(prefix){
+  const el=document.getElementById(prefix+'-turn-bar');
+  const t=sessionState.turn;
+  if(t===myPIdx)
+    el.innerHTML=`<span class="you">YOUR TURN</span> — ${SYMBOLS[myPIdx]} ${esc(myName)}`;
+  else
+    el.innerHTML=`<span class="wait">Waiting for</span> <b style="color:${PC[t]}">${esc(players[t].name)}</b>…`;
+}
+
+/* =========================================================
+   XO — TIC-TAC-TOE
+   ========================================================= */
+const WIN_LINES=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+
+function initXO(){
+  sessionState={turn:0, board:Array(9).fill(null), scores:[0,0], round:1};
+  showScreen('s-xo');
+  if(myRole==='host') broadcastState();
+  renderXO();
+}
+
+function renderXO(){
+  renderHdrPlayers('xo');
+  renderTurnBar('xo');
+  const board=document.getElementById('xo-board');
+  const winLine=checkXOWin(sessionState.board);
+  board.innerHTML=sessionState.board.map((v,i)=>{
+    const isWin=winLine&&winLine.includes(i);
+    return `<div class="xo-cell ${v||''} ${v?'taken':''} ${isWin?'win-cell':''}" 
+      onclick="xoClick(${i})">${v===0?'✕':v===1?'○':v===2?'△':v===3?'◇':''}</div>`;
+  }).join('');
+}
+
+function xoClick(i){
+  if(!isMyTurn()) return;
+  if(sessionState.board[i]!==null) return;
+  sendGameAction({action:'xo_move', cell:i});
+}
+
+function handleGameAction(data, fromId){
+  if(data.action==='xo_move') handleXOMove(data.cell, data);
+  else if(data.action==='sl_roll') handleSLRoll(data);
+  else if(data.action==='ludo_roll') handleLudoRoll(data);
+  else if(data.action==='ludo_move') handleLudoMove(data);
+}
+
+function handleXOMove(cell){
+  if(sessionState.board[cell]!==null) return;
+  const t=sessionState.turn;
+  sessionState.board[cell]=t;
+  const win=checkXOWin(sessionState.board);
+  if(win){
+    sessionState.scores=sessionState.scores||[0,0];
+    sessionState.scores[t]=(sessionState.scores[t]||0)+1;
+    broadcastState();
+    renderXO();
+    setTimeout(()=>{ if(myRole==='host') broadcastGameOver(t,'Tic-Tac-Toe'); else showResult(t,'Tic-Tac-Toe'); }, 700);
+    return;
+  }
+  if(sessionState.board.every(c=>c!==null)){
+    broadcastState();
+    renderXO();
+    setTimeout(()=>{ if(myRole==='host') broadcastGameOver(-1,"It's a draw!"); else showResult(-1,"It's a draw!"); },700);
+    return;
+  }
+  sessionState.turn=(t+1)%players.length;
+  broadcastState();
+  renderXO();
+}
+
+function checkXOWin(board){
+  for(const line of WIN_LINES){
+    const [a,b,c]=line;
+    if(board[a]!==null&&board[a]===board[b]&&board[a]===board[c]) return line;
+  }
+  return null;
+}
+
+/* =========================================================
+   SNAKE & LADDERS
+   ========================================================= */
+// Snakes: head→tail, Ladders: bottom→top
+const SNAKES={97:78, 95:56, 88:24, 62:19, 54:34, 36:6, 32:10, 17:7};
+const LADDERS={4:14, 9:31, 20:38, 28:84, 40:59, 51:67, 63:81, 71:91};
+const SL_COLORS=['#e84040','#2563eb','#16a34a','#d97706'];
+
+function initSnake(){
+  const n=players.length;
+  sessionState={
+    turn:0,
+    positions:Array(n).fill(0),
+    finished:Array(n).fill(false),
+    lastRoll:null,
+    msg:'',
+    rolling:false
+  };
+  showScreen('s-snake');
+  if(myRole==='host') broadcastState();
+  buildSLBoard();
+  renderSnake();
+}
+
+function buildSLBoard(){
+  const board=document.getElementById('sl-board');
+  board.innerHTML='';
+  // Build 100 cells, numbered 1-100 in snake pattern
+  const cells=[];
+  for(let r=9;r>=0;r--){
+    const row=[];
+    for(let c=0;c<10;c++){
+      const num= r%2===1 ? (r*10)+(9-c)+1 : (r*10)+c+1;
+      // actual row from bottom: row 0 is bottom, row 9 is top
+      // display row 0 at bottom
+      row.push(num);
+    }
+    cells.push(...row);
+  }
+  cells.forEach(num=>{
+    const div=document.createElement('div');
+    div.className='sl-cell';
+    div.id='slc-'+num;
+    const cn=document.createElement('span');
+    cn.className='cn'; cn.textContent=num;
+    div.appendChild(cn);
+
+    if(SNAKES[num]){ // snake head
+      div.classList.add('snake-head');
+      const em=document.createElement('span');
+      em.className='emoji'; em.textContent='🐍';
+      div.appendChild(em);
+    } else if(Object.values(SNAKES).includes(num)){ // snake tail
+      div.classList.add('snake-tail');
+      const em=document.createElement('span');
+      em.className='emoji'; em.textContent='💀';
+      div.appendChild(em);
+    } else if(LADDERS[num]){ // ladder bottom
+      div.classList.add('ladder-bot');
+      const em=document.createElement('span');
+      em.className='emoji'; em.textContent='🪜';
+      div.appendChild(em);
+    } else if(Object.values(LADDERS).includes(num)){ // ladder top
+      div.classList.add('ladder-top');
+      const em=document.createElement('span');
+      em.className='emoji'; em.textContent='⭐';
+      div.appendChild(em);
+    }
+    board.appendChild(div);
+  });
+}
+
+function renderSnake(){
+  renderHdrPlayers('snake');
+  renderTurnBar('snake');
+
+  // Clear all pawns
+  document.querySelectorAll('.sl-cell').forEach(c=>{
+    const pw=c.querySelector('.pawns');
+    if(pw) pw.remove();
+  });
+
+  // Place pawns
+  const byPos={};
+  sessionState.positions.forEach((pos,i)=>{
+    if(!byPos[pos]) byPos[pos]=[];
+    byPos[pos].push(i);
+  });
+  Object.entries(byPos).forEach(([pos,idxs])=>{
+    const cell=document.getElementById('slc-'+pos);
+    if(!cell) return;
+    const pw=document.createElement('div');
+    pw.className='pawns';
+    idxs.forEach(i=>{
+      const d=document.createElement('div');
+      d.className='sl-pawn';
+      d.style.background=SL_COLORS[i];
+      pw.appendChild(d);
+    });
+    cell.appendChild(pw);
+  });
+
+  // Info panel
+  const info=document.getElementById('sl-info');
+  info.innerHTML=players.map((p,i)=>`
+    <div class="sl-player-row ${sessionState.turn===i?'active-turn':''}" style="${sessionState.turn===i?`border-color:${PC[i]};color:${PC[i]}`:``}">
+      <div style="width:14px;height:14px;border-radius:50%;background:${SL_COLORS[i]};flex-shrink:0"></div>
+      <div style="font-weight:700">${esc(p.name)}${sessionState.finished[i]?' ✅':''}</div>
+      <div class="sl-pos">Sq ${sessionState.positions[i]}</div>
+    </div>`).join('');
+
+  // Dice button
+  const btn=document.getElementById('dice-btn');
+  btn.disabled=!isMyTurn()||sessionState.rolling||sessionState.finished[myPIdx];
+
+  if(sessionState.lastRoll){
+    document.getElementById('dice-face').textContent=DICE_FACES[sessionState.lastRoll]||'🎲';
+    document.getElementById('dice-result').textContent=sessionState.msg||'';
+  }
+}
+
+function rollDice(){
+  if(!isMyTurn()||sessionState.rolling) return;
+  const roll=Math.floor(Math.random()*6)+1;
+  sendGameAction({action:'sl_roll', roll});
+}
+
+function handleSLRoll(data){
+  const roll=data.roll;
+  const t=sessionState.turn;
+  sessionState.lastRoll=roll;
+  sessionState.rolling=true;
+
+  let pos=sessionState.positions[t];
+  const newPos=pos+roll;
+  let msg=`${players[t].name} rolled ${roll}`;
+
+  if(newPos>100){
+    msg+=` — need exact number to finish!`;
+    sessionState.msg=msg;
+    sessionState.rolling=false;
+    sessionState.turn=nextActiveTurn(t);
+    broadcastState();
+    renderSnake();
+    return;
+  }
+  if(newPos===100){
+    sessionState.positions[t]=100;
+    sessionState.finished[t]=true;
+    sessionState.rolling=false;
+    sessionState.msg=msg+' — 🎉 FINISHED!';
+    broadcastState();
+    renderSnake();
+    setTimeout(()=>{
+      if(myRole==='host') broadcastGameOver(t,'Snake & Ladders');
+      else showResult(t,'Snake & Ladders');
+    },800);
+    return;
+  }
+
+  let finalPos=newPos;
+  if(SNAKES[newPos]){
+    finalPos=SNAKES[newPos];
+    msg+=` → 🐍 Snake! ${newPos}→${finalPos}`;
+  } else if(LADDERS[newPos]){
+    finalPos=LADDERS[newPos];
+    msg+=` → 🪜 Ladder! ${newPos}→${finalPos}`;
+  } else {
+    msg+=` → Square ${newPos}`;
+  }
+
+  sessionState.positions[t]=finalPos;
+  sessionState.msg=msg;
+  sessionState.rolling=false;
+
+  // extra turn on 6
+  sessionState.turn= roll===6 ? t : nextActiveTurn(t);
+
+  broadcastState();
+  renderSnake();
+}
+
+function nextActiveTurn(cur){
+  let next=(cur+1)%players.length;
+  let tries=0;
+  while(sessionState.finished[next]&&tries<players.length){ next=(next+1)%players.length; tries++; }
+  return next;
+}
+
+/* =========================================================
+   LUDO
+   ========================================================= */
+// Ludo board: 15×15 SVG
+// Simplified path-based Ludo
+// Each player has 4 pieces, starts at home, enters track at their start cell
+// Track is 52 cells around the board
+
+const LUDO_COLS=['#e84040','#2563eb','#16a34a','#d97706'];
+const LUDO_HOME_ROWS=[0,0,11,11]; // top-left quadrant corners (by player)
+const LUDO_HOME_COLS=[0,11,0,11];
+
+// 52-step track positions as [row,col] on 15x15 grid
+const TRACK = [
+  [6,1],[6,2],[6,3],[6,4],[6,5], // P1 entry: index 0-4
+  [5,6],[4,6],[3,6],[2,6],[1,6],[0,6],
+  [0,7], // top center-left
+  [0,8],[1,8],[2,8],[3,8],[4,8],[5,8],
+  [6,9],[6,10],[6,11],[6,12],[6,13],[6,14], // right
+  [7,14], // right center-top
+  [8,14],[8,13],[8,12],[8,11],[8,10],[8,9],
+  [9,8],[10,8],[11,8],[12,8],[13,8],[14,8],
+  [14,7], // bottom center
+  [14,6],[13,6],[12,6],[11,6],[10,6],[9,6],
+  [8,5],[8,4],[8,3],[8,2],[8,1],[8,0],
+  [7,0], // left center
+];
+// Starting cell indices per player
+const START_IDX=[0,13,26,39];
+// Home column (safe path) per player
+const HOME_COL_CELLS=[
+  [[7,1],[7,2],[7,3],[7,4],[7,5],[7,6]], // P1 home col -> center
+  [[1,7],[2,7],[3,7],[4,7],[5,7],[6,7]],
+  [[7,13],[7,12],[7,11],[7,10],[7,9],[7,8]],
+  [[13,7],[12,7],[11,7],[10,7],[9,7],[8,7]],
+];
+
+function initLudo(){
+  const n=players.length;
+  // pieces: [{player,piece,pos}] pos=-1=home, 0-57=track (0-51 main, 52-57 home col)
+  const pieces=[];
+  for(let p=0;p<n;p++){
+    for(let k=0;k<4;k++) pieces.push({player:p,piece:k,trackPos:-1,done:false});
+  }
+  sessionState={turn:0, pieces, lastRoll:null, rolling:false, mustChoose:false, validMoves:[], msg:'', scores:Array(n).fill(0)};
+  showScreen('s-ludo');
+  if(myRole==='host') broadcastState();
+  renderLudo();
+}
+
+function renderLudo(){
+  renderHdrPlayers('ludo');
+  renderTurnBar('ludo');
+  drawLudoBoard();
+  renderLudoInfo();
+  const btn=document.getElementById('ludo-dice-btn');
+  btn.disabled=!isMyTurn()||sessionState.mustChoose||sessionState.rolling;
+  document.getElementById('ludo-dice-face').textContent= sessionState.lastRoll ? DICE_FACES[sessionState.lastRoll] : '🎲';
+  document.getElementById('ludo-msg').textContent=sessionState.msg||'';
+  renderPieceSel();
+}
+
+function renderLudoInfo(){
+  const info=document.getElementById('ludo-info');
+  info.innerHTML=players.map((p,i)=>{
+    const myPieces=sessionState.pieces.filter(pc=>pc.player===i);
+    const doneCount=myPieces.filter(pc=>pc.done).length;
+    const homeCount=myPieces.filter(pc=>pc.trackPos===-1).length;
+    return `<div class="ludo-player-row ${sessionState.turn===i?'active-turn':''}" style="${sessionState.turn===i?`border-color:${LUDO_COLS[i]}`:``}">
+      <div style="width:14px;height:14px;border-radius:50%;background:${LUDO_COLS[i]};flex-shrink:0"></div>
+      <div style="font-weight:700;color:${sessionState.turn===i?LUDO_COLS[i]:'var(--text)'}">${esc(p.name)}</div>
+      <div class="ludo-home-dots">
+        ${myPieces.map(pc=>`<div class="ludo-home-dot ${pc.done?'':'out'}" style="background:${LUDO_COLS[i]}"></div>`).join('')}
+      </div>
+      <div style="font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--muted)">${doneCount}/4 ✅</div>
+    </div>`;
+  }).join('');
+}
+
+function renderPieceSel(){
+  const sel=document.getElementById('ludo-piece-sel');
+  if(!sessionState.mustChoose||sessionState.turn!==myPIdx){
+    sel.innerHTML=''; return;
+  }
+  const myPieces=sessionState.pieces.filter(pc=>pc.player===myPIdx);
+  sel.innerHTML='<div style="font-size:0.8rem;color:var(--muted);font-family:Space Mono,monospace;width:100%;text-align:center;margin-bottom:4px">Choose a piece to move</div>';
+  myPieces.forEach(pc=>{
+    const canMove=sessionState.validMoves.includes(pc.piece);
+    const btn=document.createElement('button');
+    btn.className='piece-sel-btn'+(canMove?'':' blocked');
+    btn.style.background=LUDO_COLS[myPIdx];
+    btn.style.color='white';
+    btn.style.border=`2px solid ${canMove?'#000':'transparent'}`;
+    btn.textContent=pc.done?'✅':(pc.trackPos===-1?'🏠':`P${pc.piece+1}`);
+    if(canMove) btn.onclick=()=>{ sendGameAction({action:'ludo_move', piece:pc.piece}); };
+    sel.appendChild(btn);
+  });
+}
+
+function ludoRoll(){
+  if(!isMyTurn()||sessionState.mustChoose||sessionState.rolling) return;
+  const roll=Math.floor(Math.random()*6)+1;
+  sendGameAction({action:'ludo_roll', roll});
+}
+
+function handleLudoRoll(data){
+  const roll=data.roll;
+  const t=sessionState.turn;
+  sessionState.lastRoll=roll;
+
+  const myPieces=sessionState.pieces.filter(pc=>pc.player===t&&!pc.done);
+  const canEnter=roll===6;
+  const homeOnes=myPieces.filter(pc=>pc.trackPos===-1);
+  const outOnes=myPieces.filter(pc=>pc.trackPos>=0);
+  const validMoves=[];
+
+  outOnes.forEach(pc=>{ if(canMoveLudo(pc,roll)) validMoves.push(pc.piece); });
+  if(canEnter&&homeOnes.length>0) homeOnes.forEach(pc=>validMoves.push(pc.piece));
+
+  if(validMoves.length===0){
+    sessionState.msg=`${players[t].name} rolled ${roll} — no valid moves, skip`;
+    sessionState.turn= roll===6?t:ludoNextTurn(t);
+    sessionState.mustChoose=false;
+    broadcastState();
+    renderLudo();
+    return;
+  }
+
+  if(validMoves.length===1){
+    sessionState.validMoves=validMoves;
+    sessionState.mustChoose=false;
+    broadcastState();
+    moveLudoPiece(validMoves[0], roll, t);
+    return;
+  }
+
+  sessionState.validMoves=validMoves;
+  sessionState.mustChoose=true;
+  sessionState.msg=`${players[t].name} rolled ${roll} — choose a piece`;
+  broadcastState();
+  renderLudo();
+}
+
+function handleLudoMove(data){
+  const pieceIdx=data.piece;
+  const roll=sessionState.lastRoll;
+  const t=sessionState.turn;
+  sessionState.mustChoose=false;
+  moveLudoPiece(pieceIdx, roll, t);
+}
+
+function canMoveLudo(pc, roll){
+  if(pc.trackPos===-1) return roll===6;
+  const newPos=pc.trackPos+roll;
+  return newPos<=57;
+}
+
+function moveLudoPiece(pieceIdx, roll, t){
+  const pc=sessionState.pieces.find(p=>p.player===t&&p.piece===pieceIdx);
+  let msg=`${players[t].name} rolled ${roll}`;
+
+  if(pc.trackPos===-1){
+    pc.trackPos=START_IDX[t];
+    msg+=' — enters the track!';
+  } else {
+    const newPos=pc.trackPos+roll;
+    if(newPos===57){
+      pc.trackPos=57; pc.done=true;
+      msg+=' — 🎉 piece home!';
+    } else if(newPos<57){
+      // Check for captures (only on main track <52)
+      if(newPos<52){
+        const absCell=getAbsTrackCell(t, newPos);
+        sessionState.pieces.forEach(other=>{
+          if(other.player===t||other.done||other.trackPos<0) return;
+          if(newPos<52 && getAbsTrackCell(other.player, other.trackPos) && 
+             absCell[0]===getAbsTrackCell(other.player,other.trackPos)[0] &&
+             absCell[1]===getAbsTrackCell(other.player,other.trackPos)[1]){
+            other.trackPos=-1;
+            msg+=` — captured ${players[other.player].name}!`;
+          }
+        });
+      }
+      pc.trackPos=newPos;
+    }
+  }
+
+  sessionState.msg=msg;
+  // Check win
+  const allDone=sessionState.pieces.filter(p=>p.player===t).every(p=>p.done);
+  if(allDone){
+    broadcastState();
+    renderLudo();
+    setTimeout(()=>{
+      if(myRole==='host') broadcastGameOver(t,'Ludo');
+      else showResult(t,'Ludo');
+    },600);
+    return;
+  }
+  sessionState.turn= roll===6?t:ludoNextTurn(t);
+  broadcastState();
+  renderLudo();
+}
+
+function ludoNextTurn(cur){
+  return (cur+1)%players.length;
+}
+
+function getAbsTrackCell(player, trackPos){
+  if(trackPos<0) return null;
+  if(trackPos>=52) return HOME_COL_CELLS[player][trackPos-52]||null;
+  const idx=(START_IDX[player]+trackPos)%52;
+  return TRACK[idx]||null;
+}
+
+function drawLudoBoard(){
+  const svg=document.getElementById('ludo-svg');
+  const S=30; // cell size in SVG units, 15*30=450
+  let html='';
+
+  // Background quadrants
+  const quads=[
+    {r:0,c:0,w:6,h:6,color:'#fde8e8',stroke:'#e84040'},
+    {r:0,c:9,w:6,h:6,color:'#dbeafe',stroke:'#2563eb'},
+    {r:9,c:0,w:6,h:6,color:'#dcfce7',stroke:'#16a34a'},
+    {r:9,c:9,w:6,h:6,color:'#fef3c7',stroke:'#d97706'},
+    {r:6,c:6,w:3,h:3,color:'#f5f5f5',stroke:'#ccc'}, // center
+  ];
+  quads.forEach(q=>{
+    html+=`<rect x="${q.c*S}" y="${q.r*S}" width="${q.w*S}" height="${q.h*S}" fill="${q.color}" stroke="${q.stroke}" stroke-width="1.5"/>`;
+  });
+
+  // Grid lines for track cells
+  html+='<g stroke="#e0d8c8" stroke-width="0.5">';
+  for(let r=0;r<15;r++) for(let c=0;c<15;c++){
+    html+=`<rect x="${c*S}" y="${r*S}" width="${S}" height="${S}" fill="none"/>`;
+  }
+  html+='</g>';
+
+  // Safe/star cells
+  const safeCells=[[6,2],[2,8],[8,12],[12,6]];
+  safeCells.forEach(([r,c])=>{
+    html+=`<text x="${c*S+S/2}" y="${r*S+S/2+4}" text-anchor="middle" font-size="12" fill="#fbbf24">★</text>`;
+  });
+
+  // Home columns (colored strips)
+  HOME_COL_CELLS.forEach((cells,pi)=>{
+    cells.slice(0,5).forEach(([r,c])=>{
+      html+=`<rect x="${c*S+2}" y="${r*S+2}" width="${S-4}" height="${S-4}" rx="3" fill="${LUDO_COLS[pi]}33" stroke="${LUDO_COLS[pi]}" stroke-width="1"/>`;
+    });
+  });
+
+  // Center star
+  html+=`<polygon points="${7.5*S},${6.5*S} ${8*S},${7.5*S} ${7.5*S},${8.5*S} ${7*S},${7.5*S}" fill="#9333ea" opacity="0.6"/>`;
+
+  // Home circles in quadrants
+  const homeCircles=[
+    [[1.5,1.5],[1.5,4],[4,1.5],[4,4]],
+    [[1.5,10.5],[1.5,13],[4,10.5],[4,13]],
+    [[10.5,1.5],[10.5,4],[13,1.5],[13,4]],
+    [[10.5,10.5],[10.5,13],[13,10.5],[13,13]],
+  ];
+  homeCircles.forEach((circles,pi)=>{
+    circles.forEach(([r,c])=>{
+      html+=`<circle cx="${c*S}" cy="${r*S}" r="${S*0.35}" fill="${LUDO_COLS[pi]}" stroke="white" stroke-width="2" opacity="0.5"/>`;
+    });
+  });
+
+  // Draw pieces
+  sessionState.pieces.forEach(pc=>{
+    const cell=getAbsTrackCell(pc.player, pc.trackPos);
+    let cx, cy;
+    if(pc.trackPos===-1){
+      // Home quadrant
+      const homePos=homeCircles[pc.player][pc.piece];
+      cx=homePos[1]*S; cy=homePos[0]*S;
+    } else if(cell) {
+      cx=cell[1]*S+S/2; cy=cell[0]*S+S/2;
+      // offset if multiple pieces on same cell
+      const others=sessionState.pieces.filter(o=>o!==pc&&!o.done&&getAbsTrackCell(o.player,o.trackPos)&&
+        getAbsTrackCell(o.player,o.trackPos)[0]===cell[0]&&
+        getAbsTrackCell(o.player,o.trackPos)[1]===cell[1]);
+      if(others.length>0){ cx+=(pc.piece%2===0?-5:5); cy+=(pc.piece<2?-5:5); }
+    } else return;
+
+    if(pc.done){ return; } // don't draw finished pieces
+
+    html+=`<circle cx="${cx}" cy="${cy}" r="${S*0.3}" fill="${LUDO_COLS[pc.player]}" stroke="white" stroke-width="2"/>`;
+    html+=`<text x="${cx}" y="${cy+4}" text-anchor="middle" font-size="9" fill="white" font-weight="bold">${pc.piece+1}</text>`;
+  });
+
+  svg.innerHTML=html;
+}
+
+/* =========================================================
+   UTILS
+   ========================================================= */
+function esc(s){ const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+</script>
+</body>
+</html>
